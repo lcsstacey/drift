@@ -6,19 +6,34 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { Info, Link2, MessageSquareQuote, Sparkles } from "lucide-react-native";
+import {
+  Info,
+  Link2,
+  MessageSquareQuote,
+  Mic,
+  Sparkles,
+  Square,
+  Wand2,
+} from "lucide-react-native";
 import { useItems } from "@/lib/itemsStore";
 import { useTheme } from "@/lib/themeStore";
 import { detectSource } from "@/lib/youtube";
+import { useSpeechCapture } from "@/lib/voice";
 
 // The capture box from the prototype, ported to RN. URL on top, spark note
 // below. Save button infers link-vs-thought from which fields are filled.
-// Voice button is reserved for Phase 1 Step 3C.
+// Mic on the spark-note row dictates straight into the note field via
+// expo-speech-recognition; on stop, polish-voice cleans the transcript.
 export function CaptureForm() {
-  const { tokens, mode } = useTheme();
+  const { tokens } = useTheme();
   const { saveLink, saveThought, processing, processStage, error } = useItems();
   const [url, setUrl] = useState("");
   const [note, setNote] = useState("");
+
+  const voice = useSpeechCapture({
+    onLiveTranscript: (text) => setNote(text),
+    onPolished: (polished) => setNote(polished),
+  });
 
   const lockedHint = useMemo(() => {
     const t = url.trim();
@@ -29,7 +44,8 @@ export function CaptureForm() {
     return null;
   }, [url]);
 
-  const canSave = !!(url.trim() || note.trim()) && !processing;
+  const busy = processing || voice.recording || voice.polishing;
+  const canSave = !!(url.trim() || note.trim()) && !busy;
   const saveLabel = url.trim()
     ? "Save link"
     : note.trim()
@@ -47,38 +63,111 @@ export function CaptureForm() {
     setNote("");
   };
 
-  const statusText = processing ? (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-      <ActivityIndicator size="small" color="#a78bfa" />
+  const onMicPress = () => {
+    if (voice.recording) {
+      voice.stop();
+    } else {
+      // Reset note so the live transcript starts from a clean slate.
+      setNote("");
+      voice.start();
+    }
+  };
+
+  const statusText = (() => {
+    if (processing) {
+      return (
+        <View
+          style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+        >
+          <ActivityIndicator size="small" color="#a78bfa" />
+          <Text
+            style={{
+              color: tokens.isLight ? "#6d28d9" : "#ddd6fe",
+              fontFamily: "Menlo",
+              fontSize: 11,
+              textTransform: "uppercase",
+              letterSpacing: 1.5,
+            }}
+          >
+            {processStage || "thinking"}
+          </Text>
+        </View>
+      );
+    }
+    if (voice.polishing) {
+      return (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <Wand2 size={12} color={tokens.isLight ? "#6d28d9" : "#ddd6fe"} />
+          <Text
+            style={{
+              color: tokens.isLight ? "#6d28d9" : "#ddd6fe",
+              fontFamily: "Menlo",
+              fontSize: 11,
+              textTransform: "uppercase",
+              letterSpacing: 1.5,
+            }}
+          >
+            polishing
+          </Text>
+        </View>
+      );
+    }
+    if (voice.recording) {
+      return (
+        <Text
+          style={{
+            color: tokens.isLight ? "#be123c" : "#fecdd3",
+            fontFamily: "Menlo",
+            fontSize: 11,
+            textTransform: "uppercase",
+            letterSpacing: 1.5,
+          }}
+        >
+          recording…
+        </Text>
+      );
+    }
+    return (
       <Text
         style={{
-          color: tokens.isLight ? "#6d28d9" : "#ddd6fe",
+          color: tokens.txtSubtle,
           fontFamily: "Menlo",
           fontSize: 11,
           textTransform: "uppercase",
           letterSpacing: 1.5,
         }}
       >
-        {processStage || "thinking"}
+        {url.trim()
+          ? "tap save"
+          : note.trim()
+            ? "will save as a thought"
+            : "a link, a thought, or both"}
       </Text>
-    </View>
-  ) : (
-    <Text
-      style={{
-        color: tokens.txtSubtle,
-        fontFamily: "Menlo",
-        fontSize: 11,
-        textTransform: "uppercase",
-        letterSpacing: 1.5,
-      }}
-    >
-      {url.trim()
-        ? "tap save"
-        : note.trim()
-          ? "will save as a thought"
-          : "a link, a thought, or both"}
-    </Text>
-  );
+    );
+  })();
+
+  // Mic button styling — rose-500 + ring while recording, neutral otherwise.
+  const micBg = voice.recording
+    ? "#f43f5e"
+    : tokens.isLight
+      ? "rgba(245,245,244,1)"
+      : "rgba(255,255,255,0.1)";
+  const micBorder = voice.recording
+    ? "#f43f5e"
+    : tokens.isLight
+      ? "#d6d3d1"
+      : "rgba(255,255,255,0.15)";
+  const micIconColor = voice.recording
+    ? "#fff"
+    : tokens.isLight
+      ? "#44403c"
+      : "#fff";
+
+  const notePlaceholder = voice.recording
+    ? "listening..."
+    : voice.polishing
+      ? "polishing..."
+      : "what caught your eye? or just a thought...";
 
   return (
     <View style={{ marginBottom: 24 }}>
@@ -111,7 +200,7 @@ export function CaptureForm() {
             keyboardType="url"
             autoCapitalize="none"
             autoCorrect={false}
-            editable={!processing}
+            editable={!busy}
             style={{
               flex: 1,
               color: tokens.txt,
@@ -121,7 +210,7 @@ export function CaptureForm() {
           />
         </View>
 
-        {/* Spark note row */}
+        {/* Spark note row + mic */}
         <View
           style={{
             flexDirection: "row",
@@ -137,18 +226,40 @@ export function CaptureForm() {
           <TextInput
             value={note}
             onChangeText={setNote}
-            placeholder="what caught your eye? or just a thought..."
+            placeholder={notePlaceholder}
             placeholderTextColor={tokens.txtFaint}
-            editable={!processing}
+            editable={!busy}
             style={{
               flex: 1,
               color: tokens.txt,
               fontSize: 14,
               padding: 0,
+              opacity: voice.polishing ? 0.7 : 1,
             }}
             onSubmitEditing={onSave}
             returnKeyType="done"
           />
+          <Pressable
+            onPress={onMicPress}
+            disabled={processing || voice.polishing}
+            style={{
+              width: 32,
+              height: 32,
+              borderRadius: 16,
+              backgroundColor: micBg,
+              borderColor: micBorder,
+              borderWidth: 1,
+              alignItems: "center",
+              justifyContent: "center",
+              opacity: processing || voice.polishing ? 0.3 : 1,
+            }}
+          >
+            {voice.recording ? (
+              <Square size={12} color={micIconColor} fill={micIconColor} />
+            ) : (
+              <Mic size={14} color={micIconColor} />
+            )}
+          </Pressable>
         </View>
 
         {/* Locked-source hint */}
@@ -183,7 +294,7 @@ export function CaptureForm() {
             >
               <Text style={{ fontWeight: "500" }}>{lockedHint.name}</Text>{" "}
               content is locked behind login — your note becomes the summary.
-              Type what caught your eye.
+              Speak or type what caught your eye.
             </Text>
           </View>
         )}
@@ -226,7 +337,7 @@ export function CaptureForm() {
         </View>
       </View>
 
-      {error && (
+      {(error || voice.error) && (
         <Text
           style={{
             color: tokens.isLight ? "#be123c" : "#fecdd3",
@@ -236,7 +347,7 @@ export function CaptureForm() {
             marginTop: 12,
           }}
         >
-          {error}
+          {error || voice.error}
         </Text>
       )}
     </View>

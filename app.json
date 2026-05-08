@@ -37,7 +37,14 @@
     "plugins": [
       "expo-router",
       "expo-apple-authentication",
-      "expo-speech-recognition",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Drift uses the microphone so you can speak a thought, an intention, or what caught your eye instead of typing.",
+          "speechRecognitionPermission": "Drift transcribes what you say so it can save it as a note.",
+          "androidSpeechServicePackages": ["com.google.android.googlequicksearchbox"]
+        }
+      ],
       "expo-secure-store",
       "expo-sqlite",
       "expo-web-browser"
