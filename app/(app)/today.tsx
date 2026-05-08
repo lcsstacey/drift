@@ -1,30 +1,198 @@
-import { Pressable, Text, View } from "react-native";
-import { useAuth } from "@/lib/auth";
+import { Pressable, ScrollView, Text, View } from "react-native";
+import { Compass, Moon, Star, Sun } from "lucide-react-native";
+import { SafeAreaView } from "react-native";
+import { useTheme } from "@/lib/themeStore";
+import { useItems } from "@/lib/itemsStore";
 import { useCurrentPhase } from "@/lib/phase";
+import { formatDate } from "@/lib/time";
+import { IntentionBlock } from "@/components/today/IntentionBlock";
+import { SurfacedBlock } from "@/components/today/SurfacedBlock";
+import { ReflectionBlock } from "@/components/today/ReflectionBlock";
 
-// Placeholder. Real implementation lands in Phase 1 Step 2.
+const greetingMap = {
+  morning: "good morning",
+  afternoon: "good afternoon",
+  evening: "good evening",
+} as const;
+
 export default function Today() {
-  const { signOut, session } = useAuth();
+  const { tokens, mode, cycleMode } = useTheme();
   const phase = useCurrentPhase();
+  const {
+    todaysIntention,
+    todaysReflection,
+    surfacedItem,
+    saveIntention,
+    saveReflection,
+    deleteItem,
+    processing,
+    processStage,
+    error,
+  } = useItems();
+
+  const ModeIcon = mode === "light" ? Sun : Moon;
+  const modeButtonBg =
+    mode === "light"
+      ? "#fef3c7"
+      : mode === "twilight"
+        ? "rgba(139,92,246,0.2)"
+        : "rgba(245,158,11,0.2)";
+  const modeButtonBorder =
+    mode === "light"
+      ? "#fde68a"
+      : mode === "twilight"
+        ? "rgba(167,139,250,0.4)"
+        : "rgba(251,191,36,0.4)";
+  const modeIconColor =
+    mode === "light" ? "#b45309" : mode === "twilight" ? "#ddd6fe" : "#fde68a";
+
   return (
-    <View className="flex-1 items-center justify-center px-6 bg-bg-light">
-      <Text className="font-serif italic text-3xl text-stone-900 mb-2">
-        today
-      </Text>
-      <Text className="text-xs uppercase tracking-[0.2em] text-stone-500 mb-1">
-        {phase}
-      </Text>
-      <Text className="text-[11px] text-stone-400 mb-12">
-        signed in as {session?.user.email ?? session?.user.id ?? "—"}
-      </Text>
-      <Pressable
-        onPress={signOut}
-        className="border border-stone-300 px-5 py-2 rounded-full"
+    <SafeAreaView style={{ flex: 1, backgroundColor: tokens.bg }}>
+      <ScrollView
+        contentContainerStyle={{
+          paddingHorizontal: 16,
+          paddingTop: 32,
+          paddingBottom: 120,
+        }}
+        keyboardShouldPersistTaps="handled"
       >
-        <Text className="text-stone-700 text-xs uppercase tracking-wider">
-          Sign out
+        {/* Header */}
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "flex-end",
+            justifyContent: "space-between",
+            marginBottom: 32,
+          }}
+        >
+          <View>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "baseline",
+                gap: 12,
+                marginBottom: 8,
+              }}
+            >
+              <Compass size={16} color={tokens.isLight ? "#7c3aed" : "#ddd6fe"} />
+              <Text
+                style={{
+                  color: tokens.txt,
+                  fontFamily: "Georgia",
+                  fontStyle: "italic",
+                  fontSize: 36,
+                  fontWeight: "300",
+                }}
+              >
+                today
+              </Text>
+            </View>
+            <Text
+              style={{
+                color: tokens.txtSubtle,
+                fontFamily: "Menlo",
+                fontSize: 11,
+                textTransform: "uppercase",
+                letterSpacing: 2,
+              }}
+            >
+              {greetingMap[phase]} · {formatDate(Date.now())}
+            </Text>
+          </View>
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <Pressable
+              onPress={cycleMode}
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 20,
+                borderWidth: 1,
+                backgroundColor: modeButtonBg,
+                borderColor: modeButtonBorder,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <ModeIcon size={16} color={modeIconColor} />
+            </Pressable>
+            <Pressable
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 20,
+                borderWidth: 1,
+                backgroundColor: tokens.isLight
+                  ? "rgba(196,181,253,0.4)"
+                  : "rgba(167,139,250,0.4)",
+                borderColor: tokens.isLight
+                  ? "rgba(167,139,250,0.5)"
+                  : "rgba(196,181,253,0.4)",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Star
+                size={14}
+                color={tokens.isLight ? "#6d28d9" : "#fff"}
+                fill={tokens.isLight ? "#6d28d9" : "#fff"}
+              />
+            </Pressable>
+          </View>
+        </View>
+
+        {/* Three blocks */}
+        <View style={{ gap: 20 }}>
+          <IntentionBlock
+            intention={todaysIntention}
+            emphasized={phase === "morning"}
+            processing={processing}
+            processStage={processStage}
+            onSave={saveIntention}
+            onDelete={deleteItem}
+          />
+          <SurfacedBlock
+            intention={todaysIntention}
+            surfacedItem={surfacedItem}
+            surfacedReason={todaysIntention?.surfacedReason}
+            emphasized={phase === "afternoon"}
+          />
+          <ReflectionBlock
+            reflection={todaysReflection}
+            intention={todaysIntention}
+            emphasized={phase === "evening"}
+            processing={processing}
+            processStage={processStage}
+            onSave={saveReflection}
+            onDelete={deleteItem}
+          />
+          {error && (
+            <Text
+              style={{
+                color: tokens.isLight ? "#be123c" : "#fecdd3",
+                fontSize: 12,
+                fontWeight: "300",
+                paddingHorizontal: 8,
+              }}
+            >
+              {error}
+            </Text>
+          )}
+        </View>
+
+        <Text
+          style={{
+            color: tokens.txtVeryFaint,
+            fontFamily: "Menlo",
+            fontSize: 10,
+            textTransform: "uppercase",
+            letterSpacing: 3,
+            textAlign: "center",
+            paddingTop: 48,
+          }}
+        >
+          today · the only three rituals that matter
         </Text>
-      </Pressable>
-    </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }

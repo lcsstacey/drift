@@ -5,9 +5,12 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StatusBar } from "expo-status-bar";
 import { View } from "react-native";
 import { AuthProvider, useAuth } from "@/lib/auth";
+import { ThemeProvider, useTheme } from "@/lib/themeStore";
+import { ItemsProvider } from "@/lib/itemsStore";
 
 function AuthGate() {
   const { session, loading } = useAuth();
+  const { tokens } = useTheme();
   const segments = useSegments();
   const router = useRouter();
 
@@ -21,18 +24,24 @@ function AuthGate() {
     }
   }, [session, loading, segments, router]);
 
-  return <Slot />;
+  return (
+    <View style={{ flex: 1, backgroundColor: tokens.bg }}>
+      <Slot />
+    </View>
+  );
 }
 
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <AuthProvider>
-        <View style={{ flex: 1, backgroundColor: "#faf9f7" }}>
-          <StatusBar style="auto" />
-          <AuthGate />
-        </View>
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <ItemsProvider>
+            <StatusBar style="auto" />
+            <AuthGate />
+          </ItemsProvider>
+        </AuthProvider>
+      </ThemeProvider>
     </GestureHandlerRootView>
   );
 }

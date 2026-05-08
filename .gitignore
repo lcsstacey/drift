@@ -30,9 +30,21 @@ yarn-error.*
 .DS_Store
 *.pem
 
-# local env files
+# local env files & secrets — never commit. Real keys go here, .env.example
+# is the only env file ever tracked.
 .env
-.env*.local
+.env.*
+!.env.example
+*.env
+secrets.json
+google-services*.json
+GoogleService-Info.plist
+.credentials/
+
+# Supabase CLI local state (contains service-role keys)
+supabase/.temp/
+supabase/.branches/
+.supabase/
 
 # typescript
 *.tsbuildinfo
@@ -40,3 +52,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# reference PDFs rendered to PNGs — kept on disk, out of git
+reference/
