@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { Compass, Moon, Star, Sun } from "lucide-react-native";
-import { SafeAreaView } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@/lib/themeStore";
 import { useItems } from "@/lib/itemsStore";
 import { useCurrentPhase } from "@/lib/phase";
@@ -8,6 +9,7 @@ import { formatDate } from "@/lib/time";
 import { IntentionBlock } from "@/components/today/IntentionBlock";
 import { SurfacedBlock } from "@/components/today/SurfacedBlock";
 import { ReflectionBlock } from "@/components/today/ReflectionBlock";
+import { ProfilePanel } from "@/components/shared/ProfilePanel";
 
 const greetingMap = {
   morning: "good morning",
@@ -18,6 +20,7 @@ const greetingMap = {
 export default function Today() {
   const { tokens, mode, cycleMode } = useTheme();
   const phase = useCurrentPhase();
+  const [showProfile, setShowProfile] = useState(false);
   const {
     todaysIntention,
     todaysReflection,
@@ -116,6 +119,7 @@ export default function Today() {
               <ModeIcon size={16} color={modeIconColor} />
             </Pressable>
             <Pressable
+              onPress={() => setShowProfile(true)}
               style={{
                 width: 40,
                 height: 40,
@@ -193,6 +197,10 @@ export default function Today() {
           today · the only three rituals that matter
         </Text>
       </ScrollView>
+      <ProfilePanel
+        visible={showProfile}
+        onClose={() => setShowProfile(false)}
+      />
     </SafeAreaView>
   );
 }

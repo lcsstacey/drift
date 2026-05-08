@@ -2,12 +2,12 @@ import { useMemo, useState } from "react";
 import {
   Pressable,
   RefreshControl,
-  SafeAreaView,
   ScrollView,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Moon, Search, Star, Sun } from "lucide-react-native";
 import { useTheme } from "@/lib/themeStore";
 import { useItems } from "@/lib/itemsStore";
@@ -16,6 +16,7 @@ import { categoryStyle } from "@/lib/category";
 import { CaptureForm } from "@/components/drift/CaptureForm";
 import { ItemCard } from "@/components/drift/ItemCard";
 import { EmptyState } from "@/components/drift/EmptyState";
+import { ProfilePanel } from "@/components/shared/ProfilePanel";
 
 type Filter = "inbox" | "watched" | "archive";
 
@@ -33,6 +34,7 @@ export default function Drift() {
   const [filter, setFilter] = useState<Filter>("inbox");
   const [search, setSearch] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
 
   // Drift only shows links + thoughts. Intentions and reflections live on
   // the today page and would be noise here.
@@ -196,6 +198,7 @@ export default function Drift() {
               <ModeIcon size={16} color={modeIconColor} />
             </Pressable>
             <Pressable
+              onPress={() => setShowProfile(true)}
               style={{
                 width: 40,
                 height: 40,
@@ -416,6 +419,10 @@ export default function Drift() {
           drift · for the things you find at 1am
         </Text>
       </ScrollView>
+      <ProfilePanel
+        visible={showProfile}
+        onClose={() => setShowProfile(false)}
+      />
     </SafeAreaView>
   );
 }

@@ -1,44 +1,26 @@
-import { Tabs } from "expo-router";
-import { Compass, Sun } from "lucide-react-native";
+import { View } from "react-native";
+import { Stack } from "expo-router";
+import { useTheme } from "@/lib/themeStore";
+import { BottomNav } from "@/components/shared/BottomNav";
 
-// Phase 1 Step 1: a minimal Tabs layout so authenticated users land
-// somewhere. The custom BottomNav (mode toggle + profile star in header,
-// drift/today switcher in footer) lands in Step 2 alongside the real
-// screens.
+// Stack with animations off so the drift↔today switch feels like tab
+// swap rather than navigation. The BottomNav floats above as an overlay
+// — it routes via router.replace, never push, so back-stack stays clean.
 export default function AppLayout() {
+  const { tokens } = useTheme();
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarStyle: { backgroundColor: "#faf9f7", borderTopColor: "#e7e5e4" },
-        tabBarActiveTintColor: "#7c3aed",
-        tabBarInactiveTintColor: "#a8a29e",
-      }}
-    >
-      <Tabs.Screen
-        name="today"
-        options={{
-          title: "Today",
-          tabBarIcon: ({ color, size }) => <Sun color={color} size={size} />,
+    <View style={{ flex: 1, backgroundColor: tokens.bg }}>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          animation: "none",
+          contentStyle: { backgroundColor: tokens.bg },
         }}
-      />
-      <Tabs.Screen
-        name="drift"
-        options={{
-          title: "Drift",
-          tabBarIcon: ({ color, size }) => (
-            <Compass color={color} size={size} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="capture"
-        options={{ title: "Capture", href: null }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{ title: "Profile", href: null }}
-      />
-    </Tabs>
+      >
+        <Stack.Screen name="today" />
+        <Stack.Screen name="drift" />
+      </Stack>
+      <BottomNav />
+    </View>
   );
 }
