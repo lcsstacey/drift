@@ -49,7 +49,8 @@ Deno.serve(async (req) => {
 
   if (!intention) return errorResponse("intention is required.", 400);
   if (candidates.length === 0) {
-    return jsonResponse<Output>({ id: null, reason: "" });
+    const empty: Output = { id: null, reason: "" };
+    return jsonResponse(empty);
   }
 
   const prompt = `Someone wrote this intention for today: "${intention}"
@@ -68,8 +69,8 @@ Return ONLY JSON:
 }`;
 
   try {
-    const out = await callClaude({ prompt });
-    const parsed = extractJson<{ id?: unknown; reason?: string }>(out);
+    const text = await callClaude({ prompt });
+    const parsed = extractJson<{ id?: unknown; reason?: string }>(text);
 
     let id: string | null = null;
     if (typeof parsed.id === "string" && parsed.id) {

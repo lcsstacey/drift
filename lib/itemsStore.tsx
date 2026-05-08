@@ -11,7 +11,14 @@ import { useAuth } from "./auth";
 import * as repo from "./items";
 import { Item, NewItem } from "./items";
 import { dayKey } from "./time";
-import { processIntention, processReflection, surfaceRelevantItem } from "./api";
+import {
+  analyzeLink,
+  processIntention,
+  processReflection,
+  processThought,
+  surfaceRelevantItem,
+} from "./api";
+import { detectSource, fetchYouTubeMetadata } from "./youtube";
 
 type ItemsState = {
   items: Item[];
@@ -20,6 +27,8 @@ type ItemsState = {
   processStage: string;
   error: string | null;
   refresh: () => Promise<void>;
+  saveLink: (input: { url: string; sparkNote?: string }) => Promise<void>;
+  saveThought: (text: string) => Promise<void>;
   saveIntention: (text: string) => Promise<void>;
   saveReflection: (text: string) => Promise<void>;
   toggleWatched: (id: string) => Promise<void>;
@@ -90,6 +99,98 @@ export function ItemsProvider({ children }: { children: React.ReactNode }) {
       supabase.removeChannel(channel);
     };
   }, [session, refresh]);
+
+  const saveLink = useCallback(
+    async ({ url, sparkNote }: { url: string; sparkNote?: string }) => {
+      const trimmedUrl = url.trim();
+      const trimmedNote = (sparkNote ?? "").trim();
+      if (!trimmedUrl || processing) return;
+
+      setProcessing(true);
+      setError(null);
+
+      try {
+        const source = detectSource(trimmedUrl);
+
+        setProcessStage("reading the link");
+        const metadata =
+          source === "youtube"
+            ? await fetchYouTubeMetadata(trimmedUrl)
+            : null;
+
+        const isLocked = source === "instagram" || source === "tiktok";
+        setProcessStage(isLocked ? "using your note" : "searching the web");
+        const ai = await analyzeLink({
+          url: trimmedUrl,
+          source,
+          title: metadata?.title,
+          sparkNote: trimmedNote,
+        });
+        setProcessStage("shelving it");
+
+        const newItem: NewItem = {
+          type: "link",
+          url: trimmedUrl,
+          sparkNote: trimmedNote,
+          title: metadata?.title,
+          thumbnail: metadata?.thumbnail,
+          channel: metadata?.channel,
+          source,
+          summary: ai.summary,
+          category: ai.category,
+          keyTakeaway: ai.keyTakeaway,
+          watched: false,
+          archived: false,
+          pinned: false,
+        };
+
+        const saved = await repo.createItem(newItem);
+        setItems((prev) => [saved, ...prev]);
+      } catch (e: any) {
+        setError(e?.message ?? "Could not save the link.");
+      } finally {
+        setProcessing(false);
+        setProcessStage("");
+      }
+    },
+    [processing]
+  );
+
+  const saveThought = useCallback(
+    async (text: string) => {
+      const trimmed = text.trim();
+      if (!trimmed || processing) return;
+
+      setProcessing(true);
+      setError(null);
+      setProcessStage("polishing your thought");
+
+      try {
+        const ai = await processThought(trimmed);
+        setProcessStage("shelving it");
+
+        const newItem: NewItem = {
+          type: "thought",
+          sparkNote: ai.polished,
+          source: "thought",
+          summary: ai.summary,
+          category: ai.category,
+          watched: false,
+          archived: false,
+          pinned: false,
+        };
+
+        const saved = await repo.createItem(newItem);
+        setItems((prev) => [saved, ...prev]);
+      } catch (e: any) {
+        setError(e?.message ?? "Could not save your thought.");
+      } finally {
+        setProcessing(false);
+        setProcessStage("");
+      }
+    },
+    [processing]
+  );
 
   const saveIntention = useCallback(
     async (text: string) => {
@@ -283,6 +384,8 @@ export function ItemsProvider({ children }: { children: React.ReactNode }) {
       processStage,
       error,
       refresh,
+      saveLink,
+      saveThought,
       saveIntention,
       saveReflection,
       toggleWatched,
@@ -299,6 +402,8 @@ export function ItemsProvider({ children }: { children: React.ReactNode }) {
       processStage,
       error,
       refresh,
+      saveLink,
+      saveThought,
       saveIntention,
       saveReflection,
       toggleWatched,
