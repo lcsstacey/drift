@@ -45,6 +45,16 @@ GoogleService-Info.plist
 supabase/.temp/
 supabase/.branches/
 .supabase/
+supabase/.env*
+
+# Anthropic / OpenAI / generic API key files (defence in depth)
+*api-key*
+*api_key*
+*.token
+*.tokens
+*.access-token
+secrets/
+.secrets/
 
 # typescript
 *.tsbuildinfo
