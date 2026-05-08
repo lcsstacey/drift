@@ -1,0 +1,19 @@
+project_id = "drift"
+
+[functions.analyze-link]
+verify_jwt = true
+
+[functions.process-thought]
+verify_jwt = true
+
+[functions.process-intention]
+verify_jwt = true
+
+[functions.process-reflection]
+verify_jwt = true
+
+[functions.polish-voice]
+verify_jwt = true
+
+[functions.surface-relevant-item]
+verify_jwt = true
