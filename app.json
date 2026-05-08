@@ -4,6 +4,9 @@
     "slug": "drift",
     "scheme": "drift",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -16,14 +19,17 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.lcsst.drift",
+      "buildNumber": "1",
       "usesAppleSignIn": true,
       "infoPlist": {
         "NSMicrophoneUsageDescription": "Drift uses the microphone so you can speak a thought, an intention, or what caught your eye instead of typing.",
-        "NSSpeechRecognitionUsageDescription": "Drift transcribes what you say so it can save it as a note."
+        "NSSpeechRecognitionUsageDescription": "Drift transcribes what you say so it can save it as a note.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
       "package": "com.lcsst.drift",
+      "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#faf9f7"
@@ -51,6 +57,12 @@
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "TODO_FILLED_BY_EAS_INIT"
+      }
+    },
+    "owner": "TODO_FILLED_BY_EAS_INIT"
   }
 }
