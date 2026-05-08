@@ -18,8 +18,7 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.lcsst.drift",
-      "buildNumber": "1",
+      "bundleIdentifier": "app.drift.ios",
       "usesAppleSignIn": true,
       "infoPlist": {
         "NSMicrophoneUsageDescription": "Drift uses the microphone so you can speak a thought, an intention, or what caught your eye instead of typing.",
@@ -28,14 +27,16 @@
       }
     },
     "android": {
-      "package": "com.lcsst.drift",
-      "versionCode": 1,
+      "package": "app.drift.ios",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#faf9f7"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -48,7 +49,9 @@
         {
           "microphonePermission": "Drift uses the microphone so you can speak a thought, an intention, or what caught your eye instead of typing.",
           "speechRecognitionPermission": "Drift transcribes what you say so it can save it as a note.",
-          "androidSpeechServicePackages": ["com.google.android.googlequicksearchbox"]
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
+          ]
         }
       ],
       "expo-secure-store",
@@ -59,10 +62,11 @@
       "typedRoutes": true
     },
     "extra": {
+      "router": {},
       "eas": {
-        "projectId": "TODO_FILLED_BY_EAS_INIT"
+        "projectId": "55a5b4ae-4728-4cfa-a7a6-ec286681e777"
       }
     },
-    "owner": "TODO_FILLED_BY_EAS_INIT"
+    "owner": "3cubed"
   }
 }
