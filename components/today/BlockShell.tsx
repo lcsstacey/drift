@@ -1,5 +1,14 @@
-import { ReactNode } from "react";
-import { Text, View, ViewStyle } from "react-native";
+import { ReactNode, useEffect } from "react";
+import { Text, View } from "react-native";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+  Easing,
+  interpolate,
+  cancelAnimation,
+} from "react-native-reanimated";
 import { LucideIcon } from "lucide-react-native";
 import { useTheme } from "@/lib/themeStore";
 import { Mode } from "@/lib/theme";
@@ -12,39 +21,37 @@ type Props = {
   children: ReactNode;
 };
 
+type RingPalette = {
+  shadowColor: string;
+  borderRgba: (a: number) => string;
+};
+
 // Audit fix #2: emphasis is additive, never subtractive. The non-emphasized
 // blocks stay at full opacity and full interactivity. Only the emphasized
 // block gets the breathing ring. The original prototype dimmed inactive
 // blocks via `opacity-75 hover:opacity-100`, which broke on touch (no hover)
 // and felt wrong while typing.
-function ringFor(mode: Mode): ViewStyle {
+//
+// The breathing animation maps the prototype's @keyframes ring-breathe-*
+// to Reanimated: a 5-second yo-yo on a shared value, mapped to shadow
+// opacity, shadow radius, and border alpha. Per-mode palette so the
+// emphasis colour matches the visual palette of the page.
+function paletteFor(mode: Mode): RingPalette {
   if (mode === "light") {
     return {
       shadowColor: "#8b5cf6",
-      shadowOpacity: 0.35,
-      shadowRadius: 24,
-      shadowOffset: { width: 0, height: 0 },
-      elevation: 8,
-      borderColor: "rgba(139,92,246,0.45)",
+      borderRgba: (a) => `rgba(139,92,246,${a})`,
     };
   }
   if (mode === "twilight") {
     return {
       shadowColor: "#a78bfa",
-      shadowOpacity: 0.5,
-      shadowRadius: 28,
-      shadowOffset: { width: 0, height: 0 },
-      elevation: 10,
-      borderColor: "rgba(167,139,250,0.55)",
+      borderRgba: (a) => `rgba(167,139,250,${a})`,
     };
   }
   return {
     shadowColor: "#fbbf24",
-    shadowOpacity: 0.45,
-    shadowRadius: 28,
-    shadowOffset: { width: 0, height: 0 },
-    elevation: 10,
-    borderColor: "rgba(251,191,36,0.5)",
+    borderRgba: (a) => `rgba(251,191,36,${a})`,
   };
 }
 
@@ -56,21 +63,62 @@ export function BlockShell({
   children,
 }: Props) {
   const { tokens, mode } = useTheme();
+  const palette = paletteFor(mode);
 
-  const baseStyle: ViewStyle = {
-    backgroundColor: tokens.glassBg,
-    borderColor: tokens.glassBorder,
-    borderWidth: 1,
-    borderRadius: 24,
-    padding: 20,
-  };
+  // 0 → 1 → 0 yo-yo over 5 seconds. The shared value lives across mounts so
+  // emphasis transitions are smooth; we just toggle whether the animated
+  // style is read.
+  const breathe = useSharedValue(0);
 
-  const style = emphasized
-    ? { ...baseStyle, ...ringFor(mode), borderWidth: 1 }
-    : baseStyle;
+  useEffect(() => {
+    if (emphasized) {
+      breathe.value = withRepeat(
+        withTiming(1, {
+          duration: 2500,
+          easing: Easing.inOut(Easing.ease),
+        }),
+        -1,
+        true
+      );
+    } else {
+      cancelAnimation(breathe);
+      breathe.value = withTiming(0, { duration: 400 });
+    }
+    return () => {
+      cancelAnimation(breathe);
+    };
+  }, [emphasized, breathe]);
+
+  const animatedStyle = useAnimatedStyle(() => {
+    const shadowOpacity = interpolate(breathe.value, [0, 1], [0.25, 0.55]);
+    const shadowRadius = interpolate(breathe.value, [0, 1], [18, 32]);
+    const borderAlpha = interpolate(breathe.value, [0, 1], [0.3, 0.6]);
+    return {
+      shadowOpacity,
+      shadowRadius,
+      borderColor: emphasized
+        ? palette.borderRgba(borderAlpha)
+        : tokens.glassBorder,
+    };
+  });
 
   return (
-    <View style={style}>
+    <Animated.View
+      style={[
+        {
+          backgroundColor: tokens.glassBg,
+          borderWidth: 1,
+          borderRadius: 24,
+          padding: 20,
+          shadowColor: emphasized ? palette.shadowColor : "transparent",
+          shadowOffset: { width: 0, height: 0 },
+          // Android can't animate shadow; elevation gives a faint static
+          // depth on the emphasised block instead.
+          elevation: emphasized ? 8 : 0,
+        },
+        animatedStyle,
+      ]}
+    >
       <View
         style={{
           flexDirection: "row",
@@ -93,6 +141,6 @@ export function BlockShell({
         </Text>
       </View>
       {children}
-    </View>
+    </Animated.View>
   );
 }
