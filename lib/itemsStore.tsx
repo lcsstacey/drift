@@ -31,6 +31,7 @@ type ItemsState = {
   saveThought: (text: string) => Promise<void>;
   saveIntention: (text: string) => Promise<void>;
   saveReflection: (text: string) => Promise<void>;
+  rerollSurfaced: () => Promise<void>;
   toggleWatched: (id: string) => Promise<void>;
   toggleArchived: (id: string) => Promise<void>;
   deleteItem: (id: string) => Promise<void>;
@@ -282,6 +283,55 @@ export function ItemsProvider({ children }: { children: React.ReactNode }) {
     [items, processing]
   );
 
+  // Audit suggestion #10: let the user re-roll the surfaced item if it
+  // doesn't feel right. Excludes the currently-surfaced id so we never
+  // re-pick the same one. Falls through to a simple status update if AI
+  // can't find a better thread — clears the surfaced fields rather than
+  // leaving stale state.
+  const rerollSurfaced = useCallback(async () => {
+    const today = dayKey(Date.now());
+    const intention = items.find(
+      (i) => i.type === "intention" && dayKey(i.createdAt) === today
+    );
+    if (!intention || processing) return;
+
+    setProcessing(true);
+    setError(null);
+    setProcessStage("finding another");
+
+    try {
+      const excludeId = intention.surfacedItemId;
+      const candidates = items
+        .filter(
+          (i) =>
+            (i.type === "link" || i.type === "thought") &&
+            !i.archived &&
+            i.id !== excludeId
+        )
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .slice(0, 60)
+        .map((i) => ({
+          id: i.id,
+          title: i.title || i.sparkNote.slice(0, 80),
+          summary: i.summary,
+          note: i.sparkNote || undefined,
+          category: i.category,
+          days_ago: Math.floor((Date.now() - i.createdAt) / 86_400_000),
+        }));
+      const picked = await surfaceRelevantItem(intention.sparkNote, candidates);
+      const updated = await repo.updateItem(intention.id, {
+        surfacedItemId: picked?.id ?? null,
+        surfacedReason: picked?.reason ?? null,
+      });
+      setItems((prev) => prev.map((i) => (i.id === intention.id ? updated : i)));
+    } catch (e: any) {
+      setError(e?.message ?? "Could not find another thread.");
+    } finally {
+      setProcessing(false);
+      setProcessStage("");
+    }
+  }, [items, processing]);
+
   const saveReflection = useCallback(
     async (text: string) => {
       const trimmed = text.trim();
@@ -388,6 +438,7 @@ export function ItemsProvider({ children }: { children: React.ReactNode }) {
       saveThought,
       saveIntention,
       saveReflection,
+      rerollSurfaced,
       toggleWatched,
       toggleArchived,
       deleteItem,
@@ -406,6 +457,7 @@ export function ItemsProvider({ children }: { children: React.ReactNode }) {
       saveThought,
       saveIntention,
       saveReflection,
+      rerollSurfaced,
       toggleWatched,
       toggleArchived,
       deleteItem,

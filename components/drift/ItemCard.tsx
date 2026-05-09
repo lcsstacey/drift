@@ -1,4 +1,5 @@
 import { Alert, Image, Linking, Pressable, Text, View } from "react-native";
+import { useRouter } from "expo-router";
 import {
   Archive,
   ArchiveRestore,
@@ -58,6 +59,7 @@ type Props = {
 
 export function ItemCard({ item, onWatched, onArchived, onDelete }: Props) {
   const { tokens } = useTheme();
+  const router = useRouter();
   const Icon = sourceIcon(item.source);
   const isThought = item.type === "thought";
 
@@ -71,6 +73,11 @@ export function ItemCard({ item, onWatched, onArchived, onDelete }: Props) {
   const openLink = () => {
     if (item.url) Linking.openURL(item.url).catch(() => {});
   };
+
+  // Tap on body navigates to the detail screen for re-reading. Thumbnail
+  // tap still opens the URL — gives users a fast path to consume content
+  // without an intermediate stop on the detail page.
+  const openDetail = () => router.push(`/item/${item.id}`);
 
   const confirmDelete = () => {
     Alert.alert("Delete this permanently?", undefined, [
@@ -148,8 +155,11 @@ export function ItemCard({ item, onWatched, onArchived, onDelete }: Props) {
           </View>
         )}
 
-        {/* Body */}
-        <View style={{ flex: 1, minWidth: 0 }}>
+        {/* Body — tap navigates to detail */}
+        <Pressable
+          onPress={openDetail}
+          style={{ flex: 1, minWidth: 0 }}
+        >
           {isThought ? (
             <Text
               style={{
@@ -163,9 +173,7 @@ export function ItemCard({ item, onWatched, onArchived, onDelete }: Props) {
               "{item.sparkNote}"
             </Text>
           ) : (
-            <Pressable
-              onPress={openLink}
-              disabled={!item.url}
+            <View
               style={{ flexDirection: "row", alignItems: "flex-start", gap: 4 }}
             >
               <Text
@@ -183,7 +191,7 @@ export function ItemCard({ item, onWatched, onArchived, onDelete }: Props) {
               {item.url && (
                 <ExternalLink size={12} color={tokens.txtFaint} />
               )}
-            </Pressable>
+            </View>
           )}
 
           {item.channel && (
@@ -258,7 +266,7 @@ export function ItemCard({ item, onWatched, onArchived, onDelete }: Props) {
               "{item.sparkNote}"
             </Text>
           )}
-        </View>
+        </Pressable>
       </View>
 
       {/* Footer: timestamp + actions */}

@@ -1,4 +1,4 @@
-import { Linking, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import {
   AtSign,
   Camera,
@@ -7,12 +7,14 @@ import {
   Globe,
   MessageSquareQuote,
   Music2,
+  Shuffle,
   Star,
   type LucideIcon,
 } from "lucide-react-native";
 import { useRouter } from "expo-router";
 import { Item, Source } from "@/lib/items";
 import { useTheme } from "@/lib/themeStore";
+import { useItems } from "@/lib/itemsStore";
 import { categoryStyle } from "@/lib/category";
 import { timeAgo } from "@/lib/time";
 import { BlockShell } from "./BlockShell";
@@ -51,6 +53,8 @@ export function SurfacedBlock({
 }: Props) {
   const { tokens } = useTheme();
   const router = useRouter();
+  const { rerollSurfaced, processing, processStage } = useItems();
+  const isRerolling = processing && processStage === "finding another";
 
   const headerColor = tokens.isLight ? "#b45309" : "#fde68a";
 
@@ -157,9 +161,9 @@ export function SurfacedBlock({
     // bad URL → fall back to the raw string
   }
 
-  const openLink = () => {
-    if (surfacedItem.url) Linking.openURL(surfacedItem.url).catch(() => {});
-  };
+  // Tap → detail (mirrors ItemCard). The detail screen has an explicit
+  // "Open <host>" button for users who want to leave the app.
+  const openDetail = () => router.push(`/item/${surfacedItem.id}`);
 
   return (
     <BlockShell {...headerProps}>
@@ -178,8 +182,7 @@ export function SurfacedBlock({
         </Text>
       )}
       <Pressable
-        onPress={openLink}
-        disabled={!surfacedItem.url}
+        onPress={openDetail}
         style={{
           flexDirection: "row",
           gap: 12,
@@ -292,6 +295,41 @@ export function SurfacedBlock({
             </Text>
           </View>
         </View>
+      </Pressable>
+
+      {/* Audit suggestion #10: let the user re-roll if it doesn't fit */}
+      <Pressable
+        onPress={rerollSurfaced}
+        disabled={processing}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 6,
+          marginTop: 12,
+          paddingVertical: 8,
+          opacity: processing && !isRerolling ? 0.3 : 1,
+        }}
+      >
+        {isRerolling ? (
+          <ActivityIndicator
+            size="small"
+            color={tokens.txtSubtle}
+          />
+        ) : (
+          <Shuffle size={11} color={tokens.txtSubtle} />
+        )}
+        <Text
+          style={{
+            color: tokens.txtSubtle,
+            fontFamily: "Menlo",
+            fontSize: 10,
+            textTransform: "uppercase",
+            letterSpacing: 1.5,
+          }}
+        >
+          {isRerolling ? "finding another" : "find another"}
+        </Text>
       </Pressable>
     </BlockShell>
   );
