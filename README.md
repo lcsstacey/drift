@@ -1,164 +1,106 @@
+<div align="center">
+
 # drift
 
-> a quiet library for the things you find at 1am.
+### a quiet library for the things you find at 1am
 
-Drift is a personal, two‑page iOS app for saving the link, the thought, the
-fragment that caught your eye but had nowhere to go — and surfacing it back
-when the moment fits. Built with Expo, Supabase, and Anthropic's Claude.
+<!-- TODO: drop a hero image at docs/drift-hero.webp (an app screenshot, the today page in twilight mode reads particularly well) -->
+<img src="docs/drift-hero.webp" alt="drift — a daily compass and quiet library for late-night finds" width="100%">
 
-This is the production port of an earlier web prototype, targeting
-TestFlight as the first deliverable.
+*Paste a link, write a thought, speak a fragment.*
+*Let it surface back when the moment fits.*
+
+[**Today rituals**](#three-rituals) · [**Drift library**](#whats-in-drift) · [**Stack**](#stack) · [**Project layout**](#project-layout)
+
+</div>
 
 ---
 
-## On drift
+## Overview
 
-The library page. Paste a URL, write a thought, or speak it. Drift
-extracts metadata where it can (YouTube oEmbed → noembed → derived
-thumbnail), runs a tuned summariser through a Claude Edge Function, and
-files the result under a small, casual category — *Cooking*, *Random
-science*, *Life advice*, *Tech ideas*, never *productivity hacks*.
+Drift is a personal two‑page iOS app for the things that catch your eye but have nowhere to go. The link saved in a 1am scroll, the thought half‑written on a napkin, the YouTube short you'll forget by morning. Drift summarises, files, and surfaces it back when a morning intention reaches for it.
 
-Saved items group by category. Pinned items rise to a section above the
-groups. Inbox / Pinned / Watched / Archive filters live in a pill bar.
-Search runs across title, summary, spark note, category, and key
-takeaway. Pull to refresh.
+It is a port of an earlier web prototype — a port that took the audit seriously. Four high‑severity bugs in the prototype's *today* page (a frozen phase clock, hover‑only opacity restoration, inconsistent save shortcuts, dead code) are fixed in this build, not carried in. The brand voice — *shelving it*, *settling the day*, *finding what threads to this* — is preserved verbatim. The audit explicitly flagged microcopy as part of the brand.
 
-Instagram and TikTok are detected and surfaced as locked sources — the
-content can't be web‑searched, so the user's spark note becomes the
-summary. Voice input dictates straight into the spark note via
-`expo-speech-recognition`; the final transcript is polished by another
-Edge Function (`polish-voice`) before settling.
+The app is also a study in keeping the seam between client and AI clean. Anthropic is never called from the device. Six Edge Functions run on Supabase Deno workers, each verifying the user's JWT and proxying Claude. The `ANTHROPIC_API_KEY` lives in Supabase secrets only. Every API call falls through to a sensible default if the network or function is down — the app stays usable with no AI, just less polished.
 
-## On today
+## What's in drift
 
-Three rituals: a morning **intention**, an afternoon **surfaced item**
-threaded from the library to the intention, an evening **reflection**.
-The phase emphasis follows wall clock time and updates live every
-minute. The day rolls over at 4am, not midnight, so a 1am reflection
-still belongs to today.
+A library and a daily compass, sharing one source of truth.
 
-The surfaced item is picked once when the intention is set; minor
-edits to the intention (whitespace, punctuation) preserve the existing
-pick. A *find another* affordance re‑rolls if the surface doesn't
-fit. Surfaced items respect archive — once tucked away, they don't
-reappear.
+| | |
+| :--- | :--- |
+| **Capture** | Pasted link · Written thought · Voice transcript |
+| **Today rituals** | Morning intention · Surfaced item · Evening reflection |
+| **Library actions** | Watch · Pin · Archive · Find another |
+| **Modes** | Light · Twilight · Deep night |
+| **Edge AI** | `analyze-link` · `process-thought` · `polish-voice` · `process-intention` · `process-reflection` · `surface-relevant-item` |
+| **Persistence** | Supabase Postgres with RLS · `expo-secure-store` for auth + mode |
 
-A profile panel hides behind the star button: total kept, week,
-streak, watched %, hourly chart with peak hour, top five categories,
-category and link/thought counts.
+## Three rituals
+
+- **Morning intention** — one sentence, written or spoken. Polished lightly so the user's voice survives. *"Do my taxes"* stays *"do my taxes,"* never *"tend to financial responsibilities."*
+- **Surfaced item** — Claude reads today's intention against the recent library and picks one item that genuinely threads to it. *Find another* re‑rolls if the surface doesn't fit. Archive is respected. If nothing connects, the surface stays empty rather than reaching.
+- **Evening reflection** — even gentler polish. No moralising, no reframing feelings. *"Today was rough"* stays *"today was rough."*
+
+The three rituals share the same screen, with the active phase highlighted by a five‑second breathing ring keyed to the current mode. The day rolls over at **4am**, not midnight, so a 1am reflection still belongs to today.
 
 ## Craft notes
 
-- **Three modes.** Light, twilight, deep night — picked from the hour
-  on first launch, persisted in `expo-secure-store`. Each is a full
-  visual palette, not just a colour swap. Theme tokens propagate via
-  context.
-- **Reanimated breathing.** The phase‑emphasised today block has a
-  five‑second yo‑yo on shadow opacity, shadow radius, and border
-  alpha — palette keyed to mode. Everything else stays at full
-  opacity (audit fix #2 — emphasis is additive, never subtractive).
-- **Audit‑driven port.** A pre‑port audit flagged four high‑severity
-  bugs in the prototype's today page. All four are fixed in this
-  port: live phase tick, additive emphasis, consistent save shortcuts,
-  and dead `categoryStyleStatic` removed.
-- **AI never on the client.** Six Edge Functions (`analyze-link`,
-  `process-thought`, `polish-voice`, `process-intention`,
-  `process-reflection`, `surface-relevant-item`) run on Supabase Deno
-  workers and proxy Anthropic. `ANTHROPIC_API_KEY` lives in Supabase
-  function secrets only. Each function verifies the Supabase user JWT
-  before processing.
-- **Graceful AI fallbacks.** Every API call falls through to the raw
-  text if the Edge Function fails — the app stays usable when the
-  network is bad or the function isn't deployed yet.
-- **Local‑first reads via Supabase Realtime.** Items hydrate on launch,
-  then a per‑user channel subscription pulls in changes from other
-  devices. Saves write through to Postgres immediately.
-- **RLS on every table.** `items`, `user_settings`,
-  `youtube_credentials` all gate by `auth.uid()`. The publishable
-  anon key is safe to ship; row‑level security is the wall.
-- **Microcopy preserved.** "shelving it", "settling the day",
-  "finding what threads to this", "for the things you find at 1am" —
-  all carried verbatim from the prototype. The audit explicitly
-  flagged microcopy as part of the brand.
+- **Three modes.** Light, twilight, deep night — picked from the wall‑clock hour on first launch, persisted in `expo-secure-store`. Each is a full visual palette, not just a colour swap.
+- **Reanimated breathing.** The phase‑emphasised today block has a five‑second yo‑yo on shadow opacity, shadow radius, and border alpha. Mode‑keyed palette: violet on light + twilight, amber on night. Other blocks stay at full opacity — emphasis is *additive*, never subtractive (audit fix #2).
+- **AI never on the client.** Six Edge Functions on Supabase Deno workers proxy Anthropic. Every call verifies the Supabase user JWT before processing. `ANTHROPIC_API_KEY` lives only in Supabase function secrets.
+- **Graceful AI fallbacks.** Every API call falls through to the raw text on failure — the app stays usable when the network is bad or a function isn't deployed yet.
+- **Three‑tier metadata fetch.** YouTube oEmbed → noembed proxy → derived `img.youtube.com/vi/<id>/hqdefault.jpg`. Whatever returns first wins.
+- **Locked sources are honest.** Instagram and TikTok URLs are detected and surfaced as login‑locked. The user's spark note becomes the summary, no apologetic *"I couldn't find this"* prose.
+- **Voice that keeps your voice.** `expo-speech-recognition` dictates straight into the spark note. On stop, `polish-voice` cleans filler and run‑ons but keeps the cadence.
+- **Real‑time across devices.** A per‑user Supabase Realtime channel pulls in changes from another device the moment they happen. The save haptic completes the loop locally.
+- **Pinning that earns its place.** Pinned items lift to a top section above the category groups. The dedicated *Pinned* filter pill groups them by category instead, since hoisting an all‑pinned list into one mega‑group would be redundant.
+- **RLS on every table.** `items`, `user_settings`, `youtube_credentials` all gate by `auth.uid()`. The publishable anon key is safe to ship; row‑level security is the wall.
+- **Onboarding that introduces the voice.** Three swipe cards, generative ambient visuals, no marketing speak. *"The link, the thought, the fragment that caught your eye but had nowhere to go. This is its quiet shelf."*
 
 ## Stack
 
-- **Expo SDK 54** managed workflow, React Native 0.81, React 19, TypeScript
-  strict
-- **expo-router 6** file‑based navigation, typed routes
-- **NativeWind 4** + Tailwind 3.3.x for styling
-- **Supabase** — auth, Postgres with RLS, Edge Functions (Deno)
-- **Anthropic Claude Sonnet 4** via Edge Functions; `web_search`
-  enabled only for `analyze-link`, only when source isn't
-  Instagram / TikTok
-- **expo-speech-recognition** for native voice
-- **expo-apple-authentication** + **expo-auth-session** for sign‑in
-  (Apple + Google)
-- **expo-secure-store** for the auth session and mode preference
-- **expo-haptics** for the action loop
-- **react-native-reanimated 4** for the breathing animation, ambient
-  onboarding visuals, and skeleton pulse
-- **EAS Build** → TestFlight
+`Expo SDK 54` · `React Native 0.81` · `React 19` · `TypeScript strict` · `expo-router 6` · `NativeWind 4` · `Supabase` · `Anthropic Claude Sonnet 4` · `expo-speech-recognition` · `expo-haptics` · `expo-apple-authentication` · `expo-auth-session` · `expo-secure-store` · `react-native-reanimated 4` · `react-native-safe-area-context` · `EAS Build`
 
 ## Project layout
 
 ```
-app/
-  _layout.tsx              theme provider, auth gate, status bar
-  (auth)/
-    _layout.tsx            auth-only stack
-    welcome.tsx            three-card onboarding swipe
-    sign-in.tsx            Apple + Google
-  (app)/
-    _layout.tsx            stack with custom BottomNav overlay
-    today.tsx              the three rituals
-    drift.tsx              the library
-  item/[id].tsx            full item detail screen
-  capture-shared.tsx       share-extension target (Phase 2)
-components/
-  drift/
-    CaptureForm.tsx        URL + spark note + voice + save
-    ItemCard.tsx           thumbnail or generative tile, summary, actions
-    EmptyState.tsx         six microcopy variants
-    LoadingSkeleton.tsx    three ghost cards with a Reanimated yo-yo
-  today/
-    BlockShell.tsx         emphasized vs ambient (audit fix #2)
-    IntentionBlock.tsx     morning ritual
-    SurfacedBlock.tsx      afternoon ritual + find-another reroll
-    ReflectionBlock.tsx    evening ritual
-  shared/
-    BottomNav.tsx          drift / today switcher
-    ProfilePanel.tsx       stats modal
-    StatCard.tsx
-    HourlyChart.tsx
-lib/
-  supabase.ts              client with SecureStore-backed auth
-  auth.tsx                 Apple + Google sign-in
-  items.ts                 typed CRUD repo
-  itemsStore.tsx           items context + derived today selectors
-  themeStore.tsx           mode persistence + tokens
-  api.ts                   six Edge Function clients with fallbacks
-  voice.ts                 useSpeechCapture hook
-  youtube.ts               three-tier metadata fetch
-  haptics.ts               named-intensity wrappers
-  category.ts              hash-based palette
-  phase.ts                 phaseFromHour + live useCurrentPhase tick
-  time.ts                  4am day-rollover helpers
-  stats.ts                 streak / hourly / top categories
-  hash.ts
-  theme.ts                 mode tokens
-supabase/
-  functions/
-    analyze-link/          web_search-enabled summariser
-    process-thought/       polish + summary + category
-    polish-voice/          transcript cleanup
-    process-intention/     light polish, voice preserved
-    process-reflection/    even lighter polish, voice intact
-    surface-relevant-item/ pick one library item that threads
-    _shared/               cors + Anthropic client + JWT verify
-  migrations/
-    001_initial.sql        items / user_settings / youtube_credentials
+.
+├── app/                          ← expo-router file routes
+│   ├── _layout.tsx               ← theme + auth gate, status bar, providers
+│   ├── (auth)/
+│   │   ├── welcome.tsx           ← three-card onboarding swipe
+│   │   └── sign-in.tsx           ← Apple + Google
+│   ├── (app)/
+│   │   ├── _layout.tsx           ← Stack with custom BottomNav overlay
+│   │   ├── today.tsx             ← the three rituals
+│   │   └── drift.tsx             ← the library
+│   ├── item/[id].tsx             ← full item detail screen
+│   └── capture-shared.tsx        ← share-extension target (Phase 2)
+├── components/
+│   ├── drift/                    ← CaptureForm · ItemCard · EmptyState · LoadingSkeleton
+│   ├── today/                    ← BlockShell · IntentionBlock · SurfacedBlock · ReflectionBlock
+│   └── shared/                   ← BottomNav · ProfilePanel · StatCard · HourlyChart
+├── lib/                          ← typed clients, hooks, helpers
+│   ├── supabase.ts               ← SecureStore-backed client
+│   ├── auth.tsx                  ← Apple + Google sign-in
+│   ├── items.ts                  ← typed CRUD repo
+│   ├── itemsStore.tsx            ← items context + derived today selectors
+│   ├── themeStore.tsx            ← mode persistence + tokens
+│   ├── api.ts                    ← six Edge Function clients with fallbacks
+│   ├── voice.ts                  ← useSpeechCapture hook
+│   ├── youtube.ts                ← three-tier metadata fetch
+│   ├── haptics.ts                ← named-intensity wrappers
+│   ├── phase.ts                  ← phaseFromHour + live useCurrentPhase
+│   ├── time.ts                   ← 4am day-rollover helpers
+│   └── stats.ts                  ← streak / hourly / top categories
+├── supabase/
+│   ├── functions/                ← six Deno edge functions + _shared
+│   └── migrations/001_initial.sql
+├── eas.json                      ← development / preview / production
+├── app.json
+└── package.json
 ```
 
 ## iOS build
@@ -167,16 +109,14 @@ EAS Build runs in Expo's cloud — Mac not required.
 
 ```sh
 # one-time setup, requires an Apple Developer Program account
-npx eas-cli@latest init                        # link project
-npx eas-cli@latest env:create …                # push EXPO_PUBLIC_*
+npx eas-cli@latest init                                # link project
+npx eas-cli@latest env:create …                        # push EXPO_PUBLIC_*
 npx eas-cli@latest build --platform ios --profile preview
 npx eas-cli@latest build --platform ios --profile production
-npx eas-cli@latest submit --platform ios       # → TestFlight Internal
+npx eas-cli@latest submit --platform ios               # → TestFlight Internal
 ```
 
-A simulator‑only smoke build (`--profile development`) needs no Apple
-credentials and validates the entire native pipeline; useful while
-waiting on enrollment.
+A simulator‑only smoke build (`--profile development`) needs no Apple credentials and validates the entire native pipeline. Useful while waiting on Apple Developer enrollment.
 
 Edge Function deploys are independent:
 
@@ -185,10 +125,14 @@ SUPABASE_ACCESS_TOKEN=<...> npx supabase functions deploy <name> \
   --project-ref <ref>
 ```
 
-`ANTHROPIC_API_KEY` lives only in Supabase function secrets.
+`ANTHROPIC_API_KEY` lives only in Supabase function secrets — never in `.env`, never on the device.
+
+Requirements: Node 18+, an Expo account, an Apple Developer Program account for signed builds, a Supabase project, an Anthropic API key.
 
 ## License
 
-© 2026 Lucas Stacey. All rights reserved. See [LICENSE](./LICENSE).
-This repository is published as a portfolio piece; not for reuse or
-redistribution.
+© 2026 Lucas Stacey. All rights reserved.
+
+This repository is published as a portfolio piece. The source, design, prompts, and microcopy are not licensed for reuse, redistribution, or derivative works. You are welcome to read the code — please do not copy it.
+
+For licensing enquiries, open an issue.
