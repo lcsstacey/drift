@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell($base = \"C:\\\\Users\\\\lcsst\\\\Claude Projects\\\\Noghurt Brain\"; Set-Location $base; pnpm exec tsc --noEmit 2>&1 | Select-Object -First 20; Write-Output \"EXIT=$LASTEXITCODE\")",
+      "Bash(git add *)",
+      "Bash(git commit -m ' *)"
+    ]
+  }
+}

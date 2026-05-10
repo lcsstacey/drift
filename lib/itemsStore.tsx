@@ -19,6 +19,7 @@ import {
   surfaceRelevantItem,
 } from "./api";
 import { detectSource, fetchYouTubeMetadata } from "./youtube";
+import * as haptics from "./haptics";
 
 type ItemsState = {
   items: Item[];
@@ -148,6 +149,7 @@ export function ItemsProvider({ children }: { children: React.ReactNode }) {
 
         const saved = await repo.createItem(newItem);
         setItems((prev) => [saved, ...prev]);
+        haptics.success();
       } catch (e: any) {
         setError(e?.message ?? "Could not save the link.");
       } finally {
@@ -184,6 +186,7 @@ export function ItemsProvider({ children }: { children: React.ReactNode }) {
 
         const saved = await repo.createItem(newItem);
         setItems((prev) => [saved, ...prev]);
+        haptics.success();
       } catch (e: any) {
         setError(e?.message ?? "Could not save your thought.");
       } finally {
@@ -274,6 +277,7 @@ export function ItemsProvider({ children }: { children: React.ReactNode }) {
             ? prev.map((i) => (i.id === existing.id ? saved : i))
             : [saved, ...prev]
         );
+        haptics.success();
       } catch (e: any) {
         setError(e?.message ?? "Could not save your intention.");
       } finally {
@@ -369,6 +373,7 @@ export function ItemsProvider({ children }: { children: React.ReactNode }) {
             ? prev.map((i) => (i.id === existing.id ? saved : i))
             : [saved, ...prev]
         );
+        haptics.success();
       } catch (e: any) {
         setError(e?.message ?? "Could not save your reflection.");
       } finally {

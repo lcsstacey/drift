@@ -1,11 +1,19 @@
-import { useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { useMemo, useState } from "react";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
 import { Compass, Moon, Star, Sun } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@/lib/themeStore";
 import { useItems } from "@/lib/itemsStore";
 import { useCurrentPhase } from "@/lib/phase";
-import { formatDate } from "@/lib/time";
+import { dayKey, formatDate } from "@/lib/time";
 import { IntentionBlock } from "@/components/today/IntentionBlock";
 import { SurfacedBlock } from "@/components/today/SurfacedBlock";
 import { ReflectionBlock } from "@/components/today/ReflectionBlock";
@@ -21,7 +29,10 @@ export default function Today() {
   const { tokens, mode, cycleMode } = useTheme();
   const phase = useCurrentPhase();
   const [showProfile, setShowProfile] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const {
+    items,
+    refresh,
     todaysIntention,
     todaysReflection,
     surfacedItem,
@@ -32,6 +43,28 @@ export default function Today() {
     processStage,
     error,
   } = useItems();
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refresh();
+    setRefreshing(false);
+  };
+
+  // "saved 3 things last night" — only relevant in the morning phase, only
+  // if there's an intention not yet set. Disappears once the user has
+  // engaged with the day.
+  const lastNightCount = useMemo(() => {
+    if (phase !== "morning" || todaysIntention) return 0;
+    const today = dayKey(Date.now());
+    const yesterdayKey = dayKey(Date.now() - 24 * 60 * 60 * 1000);
+    return items.filter(
+      (i) =>
+        (i.type === "link" || i.type === "thought") &&
+        !i.archived &&
+        dayKey(i.createdAt) === yesterdayKey &&
+        dayKey(i.createdAt) !== today
+    ).length;
+  }, [items, phase, todaysIntention]);
 
   const ModeIcon = mode === "light" ? Sun : Moon;
   const modeButtonBg =
@@ -51,6 +84,11 @@ export default function Today() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: tokens.bg }}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        keyboardVerticalOffset={0}
+      >
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: 16,
@@ -58,6 +96,13 @@ export default function Today() {
           paddingBottom: 120,
         }}
         keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={tokens.txtSubtle}
+          />
+        }
       >
         {/* Header */}
         <View
@@ -100,6 +145,12 @@ export default function Today() {
               }}
             >
               {greetingMap[phase]} · {formatDate(Date.now())}
+              {lastNightCount > 0 && (
+                <Text style={{ color: tokens.isLight ? "#6d28d9" : "#ddd6fe" }}>
+                  {" · "}
+                  {lastNightCount} from last night
+                </Text>
+              )}
             </Text>
           </View>
           <View style={{ flexDirection: "row", gap: 8 }}>
@@ -197,6 +248,7 @@ export default function Today() {
           today · the only three rituals that matter
         </Text>
       </ScrollView>
+      </KeyboardAvoidingView>
       <ProfilePanel
         visible={showProfile}
         onClose={() => setShowProfile(false)}

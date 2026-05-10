@@ -2,7 +2,7 @@ import { Text, View } from "react-native";
 import { useTheme } from "@/lib/themeStore";
 
 type Props = {
-  filter: "inbox" | "watched" | "archive";
+  filter: "inbox" | "pinned" | "watched" | "archive";
   hasItems: boolean;
   search: string;
 };
@@ -16,6 +16,12 @@ function copyFor(props: Props): { message: string; sub: string } {
     };
   }
   if (props.hasItems) {
+    if (props.filter === "pinned") {
+      return {
+        message: "Nothing pinned yet.",
+        sub: "Tap the pin on something you want to keep close.",
+      };
+    }
     if (props.filter === "watched") {
       return {
         message: "Nothing watched yet.",

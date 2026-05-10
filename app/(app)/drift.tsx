@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 import {
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -8,7 +10,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Moon, Search, Star, Sun } from "lucide-react-native";
+import { Moon, Pin, Search, Star, Sun } from "lucide-react-native";
 import { useTheme } from "@/lib/themeStore";
 import { useItems } from "@/lib/itemsStore";
 import { Item } from "@/lib/items";
@@ -19,7 +21,7 @@ import { EmptyState } from "@/components/drift/EmptyState";
 import { LoadingSkeleton } from "@/components/drift/LoadingSkeleton";
 import { ProfilePanel } from "@/components/shared/ProfilePanel";
 
-type Filter = "inbox" | "watched" | "archive";
+type Filter = "inbox" | "pinned" | "watched" | "archive";
 
 export default function Drift() {
   const { tokens, mode, cycleMode } = useTheme();
@@ -49,6 +51,7 @@ export default function Drift() {
     const dayMs = Date.now() - 24 * 60 * 60 * 1000;
     return {
       inbox: driftItems.filter((i) => !i.watched && !i.archived).length,
+      pinned: driftItems.filter((i) => i.pinned && !i.archived).length,
       watched: driftItems.filter((i) => i.watched && !i.archived).length,
       archive: driftItems.filter((i) => i.archived).length,
       tonight: driftItems.filter((i) => i.createdAt > dayMs && !i.archived)
@@ -59,6 +62,8 @@ export default function Drift() {
   const filtered = useMemo(() => {
     let list = driftItems;
     if (filter === "inbox") list = list.filter((i) => !i.watched && !i.archived);
+    else if (filter === "pinned")
+      list = list.filter((i) => i.pinned && !i.archived);
     else if (filter === "watched")
       list = list.filter((i) => i.watched && !i.archived);
     else list = list.filter((i) => i.archived);
@@ -79,13 +84,25 @@ export default function Drift() {
 
   // Pinned items take a top section that ignores category — they're the
   // user's "stop here, this matters" set. Non-pinned items still group
-  // by category. Watched + archive views show pinned at the top too,
-  // since pin survives state changes.
+  // by category. When the user has selected the dedicated "Pinned" filter,
+  // we group by category like normal (since the whole list is pinned —
+  // hoisting them all into one mega-group would be redundant).
   const grouped = useMemo(() => {
+    const map = new Map<string, Item[]>();
+
+    if (filter === "pinned") {
+      for (const item of filtered) {
+        const arr = map.get(item.category) ?? [];
+        arr.push(item);
+        map.set(item.category, arr);
+      }
+      return Array.from(map.entries()).sort(
+        ([, a], [, b]) => b[0].createdAt - a[0].createdAt
+      );
+    }
+
     const pinned = filtered.filter((i) => i.pinned);
     const unpinned = filtered.filter((i) => !i.pinned);
-
-    const map = new Map<string, Item[]>();
     for (const item of unpinned) {
       const arr = map.get(item.category) ?? [];
       arr.push(item);
@@ -101,7 +118,7 @@ export default function Drift() {
       )
     );
     return groups;
-  }, [filtered]);
+  }, [filtered, filter]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -134,6 +151,11 @@ export default function Drift() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: tokens.bg }}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        keyboardVerticalOffset={0}
+      >
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: 16,
@@ -258,11 +280,18 @@ export default function Drift() {
           {(
             [
               { id: "inbox" as const, label: "Inbox", count: counts.inbox },
+              {
+                id: "pinned" as const,
+                label: "Pinned",
+                count: counts.pinned,
+                showIcon: true,
+              },
               { id: "watched" as const, label: "Watched", count: counts.watched },
               { id: "archive" as const, label: "Archive", count: counts.archive },
             ]
           ).map((t) => {
             const active = filter === t.id;
+            const isPinned = "showIcon" in t;
             return (
               <Pressable
                 key={t.id}
@@ -274,14 +303,21 @@ export default function Drift() {
                   alignItems: "center",
                   flexDirection: "row",
                   justifyContent: "center",
-                  gap: 6,
+                  gap: 4,
                   backgroundColor: active ? "#7c3aed" : "transparent",
                 }}
               >
+                {isPinned && (
+                  <Pin
+                    size={11}
+                    color={active ? "#fff" : tokens.txtSubtle}
+                    fill={active ? "#fff" : "none"}
+                  />
+                )}
                 <Text
                   style={{
                     color: active ? "#fff" : tokens.txtSubtle,
-                    fontSize: 13,
+                    fontSize: 12,
                     fontWeight: active ? "500" : "300",
                   }}
                 >
@@ -438,6 +474,7 @@ export default function Drift() {
           drift · for the things you find at 1am
         </Text>
       </ScrollView>
+      </KeyboardAvoidingView>
       <ProfilePanel
         visible={showProfile}
         onClose={() => setShowProfile(false)}
