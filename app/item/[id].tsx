@@ -21,6 +21,7 @@ import {
   Globe,
   MessageSquareQuote,
   Music2,
+  Pin,
   Star,
   Trash2,
   type LucideIcon,
@@ -32,6 +33,7 @@ import { useTheme } from "@/lib/themeStore";
 import { categoryStyle } from "@/lib/category";
 import { hash } from "@/lib/hash";
 import { timeAgo } from "@/lib/time";
+import * as haptics from "@/lib/haptics";
 
 const sourceIcon = (s: Source): LucideIcon => {
   switch (s) {
@@ -64,7 +66,8 @@ export default function ItemDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { tokens } = useTheme();
-  const { items, toggleWatched, toggleArchived, deleteItem } = useItems();
+  const { items, toggleWatched, toggleArchived, togglePinned, deleteItem } =
+    useItems();
 
   const item: Item | undefined = useMemo(
     () => items.find((i) => i.id === id),
@@ -150,6 +153,7 @@ export default function ItemDetail() {
   };
 
   const confirmDelete = () => {
+    haptics.warn();
     Alert.alert(
       isIntention
         ? "Clear this intention?"
@@ -171,6 +175,19 @@ export default function ItemDetail() {
     );
   };
 
+  const onWatched = () => {
+    haptics.tap();
+    toggleWatched(item.id);
+  };
+  const onArchived = () => {
+    haptics.tap();
+    toggleArchived(item.id);
+  };
+  const onPinned = () => {
+    haptics.tap();
+    togglePinned(item.id);
+  };
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: tokens.bg }}>
       <ScrollView
@@ -185,6 +202,7 @@ export default function ItemDetail() {
           style={{
             flexDirection: "row",
             alignItems: "center",
+            justifyContent: "space-between",
             marginBottom: 24,
           }}
         >
@@ -202,6 +220,47 @@ export default function ItemDetail() {
           >
             <ArrowLeft size={16} color={tokens.txtMuted} />
           </Pressable>
+          {!isIntention && !isReflection && (
+            <Pressable
+              onPress={onPinned}
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 20,
+                borderWidth: 1,
+                borderColor: item.pinned
+                  ? tokens.isLight
+                    ? "rgba(245,158,11,0.5)"
+                    : "rgba(252,211,77,0.4)"
+                  : tokens.glassBorder,
+                backgroundColor: item.pinned
+                  ? tokens.isLight
+                    ? "rgba(254,243,199,0.7)"
+                    : "rgba(252,211,77,0.12)"
+                  : "transparent",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Pin
+                size={16}
+                color={
+                  item.pinned
+                    ? tokens.isLight
+                      ? "#b45309"
+                      : "#fcd34d"
+                    : tokens.txtMuted
+                }
+                fill={
+                  item.pinned
+                    ? tokens.isLight
+                      ? "#f59e0b"
+                      : "#fcd34d"
+                    : "none"
+                }
+              />
+            </Pressable>
+          )}
         </View>
 
         {/* Hero — thumbnail + tile or generative gradient */}
@@ -447,7 +506,7 @@ export default function ItemDetail() {
           {/* Watched / unwatched — hidden on intentions/reflections */}
           {!isIntention && !isReflection && (
             <Pressable
-              onPress={() => toggleWatched(item.id)}
+              onPress={onWatched}
               style={{
                 flex: 1,
                 flexDirection: "row",
@@ -486,7 +545,7 @@ export default function ItemDetail() {
 
           {!isIntention && !isReflection && (
             <Pressable
-              onPress={() => toggleArchived(item.id)}
+              onPress={onArchived}
               style={{
                 flex: 1,
                 flexDirection: "row",

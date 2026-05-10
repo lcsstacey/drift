@@ -34,6 +34,7 @@ type ItemsState = {
   rerollSurfaced: () => Promise<void>;
   toggleWatched: (id: string) => Promise<void>;
   toggleArchived: (id: string) => Promise<void>;
+  togglePinned: (id: string) => Promise<void>;
   deleteItem: (id: string) => Promise<void>;
   todaysIntention: Item | undefined;
   todaysReflection: Item | undefined;
@@ -398,6 +399,16 @@ export function ItemsProvider({ children }: { children: React.ReactNode }) {
     [items]
   );
 
+  const togglePinned = useCallback(
+    async (id: string) => {
+      const it = items.find((i) => i.id === id);
+      if (!it) return;
+      const updated = await repo.updateItem(id, { pinned: !it.pinned });
+      setItems((prev) => prev.map((i) => (i.id === id ? updated : i)));
+    },
+    [items]
+  );
+
   const deleteItem = useCallback(async (id: string) => {
     await repo.deleteItem(id);
     setItems((prev) => prev.filter((i) => i.id !== id));
@@ -441,6 +452,7 @@ export function ItemsProvider({ children }: { children: React.ReactNode }) {
       rerollSurfaced,
       toggleWatched,
       toggleArchived,
+      togglePinned,
       deleteItem,
       todaysIntention,
       todaysReflection,
@@ -460,6 +472,7 @@ export function ItemsProvider({ children }: { children: React.ReactNode }) {
       rerollSurfaced,
       toggleWatched,
       toggleArchived,
+      togglePinned,
       deleteItem,
       todaysIntention,
       todaysReflection,

@@ -16,6 +16,7 @@ import { categoryStyle } from "@/lib/category";
 import { CaptureForm } from "@/components/drift/CaptureForm";
 import { ItemCard } from "@/components/drift/ItemCard";
 import { EmptyState } from "@/components/drift/EmptyState";
+import { LoadingSkeleton } from "@/components/drift/LoadingSkeleton";
 import { ProfilePanel } from "@/components/shared/ProfilePanel";
 
 type Filter = "inbox" | "watched" | "archive";
@@ -28,6 +29,7 @@ export default function Drift() {
     refresh,
     toggleWatched,
     toggleArchived,
+    togglePinned,
     deleteItem,
   } = useItems();
 
@@ -75,16 +77,30 @@ export default function Drift() {
     return list;
   }, [driftItems, filter, search]);
 
+  // Pinned items take a top section that ignores category — they're the
+  // user's "stop here, this matters" set. Non-pinned items still group
+  // by category. Watched + archive views show pinned at the top too,
+  // since pin survives state changes.
   const grouped = useMemo(() => {
+    const pinned = filtered.filter((i) => i.pinned);
+    const unpinned = filtered.filter((i) => !i.pinned);
+
     const map = new Map<string, Item[]>();
-    for (const item of filtered) {
+    for (const item of unpinned) {
       const arr = map.get(item.category) ?? [];
       arr.push(item);
       map.set(item.category, arr);
     }
-    return Array.from(map.entries()).sort(
-      ([, a], [, b]) => b[0].createdAt - a[0].createdAt
+    const groups: Array<[string, Item[]]> = [];
+    if (pinned.length > 0) {
+      groups.push(["Pinned", pinned]);
+    }
+    groups.push(
+      ...Array.from(map.entries()).sort(
+        ([, a], [, b]) => b[0].createdAt - a[0].createdAt
+      )
     );
+    return groups;
   }, [filtered]);
 
   const onRefresh = async () => {
@@ -320,16 +336,7 @@ export default function Drift() {
 
         {/* Items list */}
         {loading && driftItems.length === 0 ? (
-          <Text
-            style={{
-              color: tokens.txtFaint,
-              fontSize: 12,
-              textAlign: "center",
-              paddingVertical: 32,
-            }}
-          >
-            loading…
-          </Text>
+          <LoadingSkeleton />
         ) : grouped.length === 0 ? (
           <EmptyState
             filter={filter}
@@ -339,7 +346,18 @@ export default function Drift() {
         ) : (
           <View style={{ gap: 28 }}>
             {grouped.map(([category, list]) => {
+              const isPinnedSection = category === "Pinned";
               const cs = categoryStyle(category, tokens.isLight);
+              const dot = isPinnedSection
+                ? tokens.isLight
+                  ? "#f59e0b"
+                  : "#fcd34d"
+                : cs.dot;
+              const tint = isPinnedSection
+                ? tokens.isLight
+                  ? "#b45309"
+                  : "#fde68a"
+                : cs.tint;
               return (
                 <View key={category}>
                   <View
@@ -356,12 +374,12 @@ export default function Drift() {
                         width: 6,
                         height: 6,
                         borderRadius: 3,
-                        backgroundColor: cs.dot,
+                        backgroundColor: dot,
                       }}
                     />
                     <Text
                       style={{
-                        color: cs.tint,
+                        color: tint,
                         fontFamily: "Menlo",
                         fontSize: 11,
                         textTransform: "uppercase",
@@ -395,6 +413,7 @@ export default function Drift() {
                         item={item}
                         onWatched={() => toggleWatched(item.id)}
                         onArchived={() => toggleArchived(item.id)}
+                        onPinned={() => togglePinned(item.id)}
                         onDelete={() => deleteItem(item.id)}
                       />
                     ))}

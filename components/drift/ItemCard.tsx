@@ -11,6 +11,7 @@ import {
   Globe,
   MessageSquareQuote,
   Music2,
+  Pin,
   Star,
   Trash2,
   type LucideIcon,
@@ -20,6 +21,7 @@ import { useTheme } from "@/lib/themeStore";
 import { categoryStyle } from "@/lib/category";
 import { hash } from "@/lib/hash";
 import { timeAgo } from "@/lib/time";
+import * as haptics from "@/lib/haptics";
 
 const sourceIcon = (s: Source): LucideIcon => {
   switch (s) {
@@ -54,10 +56,17 @@ type Props = {
   item: Item;
   onWatched: () => void;
   onArchived: () => void;
+  onPinned: () => void;
   onDelete: () => void;
 };
 
-export function ItemCard({ item, onWatched, onArchived, onDelete }: Props) {
+export function ItemCard({
+  item,
+  onWatched,
+  onArchived,
+  onPinned,
+  onDelete,
+}: Props) {
   const { tokens } = useTheme();
   const router = useRouter();
   const Icon = sourceIcon(item.source);
@@ -80,10 +89,24 @@ export function ItemCard({ item, onWatched, onArchived, onDelete }: Props) {
   const openDetail = () => router.push(`/item/${item.id}`);
 
   const confirmDelete = () => {
+    haptics.warn();
     Alert.alert("Delete this permanently?", undefined, [
       { text: "Cancel", style: "cancel" },
       { text: "Delete", style: "destructive", onPress: onDelete },
     ]);
+  };
+
+  const handleWatched = () => {
+    haptics.tap();
+    onWatched();
+  };
+  const handleArchived = () => {
+    haptics.tap();
+    onArchived();
+  };
+  const handlePinned = () => {
+    haptics.tap();
+    onPinned();
   };
 
   const cardStyle = {
@@ -293,7 +316,26 @@ export function ItemCard({ item, onWatched, onArchived, onDelete }: Props) {
           {timeAgo(item.createdAt)}
         </Text>
         <View style={{ flexDirection: "row", gap: 4 }}>
-          <Pressable onPress={onWatched} style={{ padding: 6 }}>
+          <Pressable onPress={handlePinned} style={{ padding: 6 }}>
+            <Pin
+              size={14}
+              color={
+                item.pinned
+                  ? tokens.isLight
+                    ? "#b45309"
+                    : "#fcd34d"
+                  : tokens.txtSubtle
+              }
+              fill={
+                item.pinned
+                  ? tokens.isLight
+                    ? "#f59e0b"
+                    : "#fcd34d"
+                  : "none"
+              }
+            />
+          </Pressable>
+          <Pressable onPress={handleWatched} style={{ padding: 6 }}>
             <Check
               size={14}
               color={
@@ -305,7 +347,7 @@ export function ItemCard({ item, onWatched, onArchived, onDelete }: Props) {
               }
             />
           </Pressable>
-          <Pressable onPress={onArchived} style={{ padding: 6 }}>
+          <Pressable onPress={handleArchived} style={{ padding: 6 }}>
             {item.archived ? (
               <ArchiveRestore size={14} color={tokens.txtSubtle} />
             ) : (
