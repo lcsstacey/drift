@@ -65,3 +65,10 @@ secrets/
 
 # reference PDFs rendered to PNGs — kept on disk, out of git
 reference/
+
+# Claude Code local workspace state (permissions, session settings)
+.claude/
+
+# Editor config local overrides
+.idea/
+.vscode/
